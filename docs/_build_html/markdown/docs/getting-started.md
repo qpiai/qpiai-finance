@@ -10,11 +10,13 @@ python -m pip check
 python -c "from importlib.metadata import version; print(version('qpiai-finance'))"
 ```
 
-The package declares Python `>=3.10,<3.15`. Installation also requires compatible distributions of its dependencies for the selected Python version, operating system, and architecture. Runtime dependencies are:
+The package declares Python `>=3.11,<3.15`. On Intel Macs, use Python 3.11–3.13 to install from wheels. Numba, a dependency of QpiAI Quantum, has no Intel Mac wheel for Python 3.14.
+
+Runtime dependencies are:
 
 | Distribution | Declared requirement | Role |
 | --- | --- | --- |
-| `qpiai-opt[quantum]` | `==0.0.9` | Opt modeling, solver execution, polynomial representations, gate-based integration, and compatible Quantum SDK dependency. |
+| `qpiai-opt[quantum]` | `==1.1.1` | Opt modeling, solver execution, polynomial representations, gate-based integration, and compatible Quantum SDK dependency. |
 | `numpy` | `>=1.26,<3` | Numeric arrays and linear algebra. |
 | `scipy` | `>=1.15,<2` | Sparse matrices, statistical/numerical calculations, and clustering. |
 | `pandas` | `>=2.2,<4` | Labeled financial inputs and result tables. |
@@ -23,7 +25,7 @@ The package declares Python `>=3.10,<3.15`. Installation also requires compatibl
 | `pyscipopt` | `>=6.3,<7` | SCIP integration for supported mixed-integer and nonlinear models. |
 | `matplotlib` | `>=3.8,<4` | Financial result and analysis plots. |
 
-The `dev` extra adds development tools. QpiAI Opt's pinned quantum extra selects `qpiai-quantum==0.3.0`.
+The `dev` extra adds development tools. QpiAI Opt's pinned quantum extra selects `qpiai-quantum==0.8.0`.
 
 ## Prepare financial inputs
 
@@ -80,7 +82,7 @@ client = Client(api_key=os.environ["QPIAI_OPT_API_KEY"])
 result = solve(encoding, client=client)
 ```
 
-This selects the local Opt route. Key verification requires connectivity. Platform work is selected explicitly and can consume credits. Gate-based quantum optimization additionally requires QCloud authentication and an explicitly selected Opt algorithm and execution settings. [Solving](solving.md) defines the full execution contract.
+This selects the local Opt route. Key verification requires connectivity. Platform work is selected explicitly and can consume credits. Gate-based optimization requires an explicit Opt algorithm. QCloud simulators also require QCloud authentication. For a physical QpiAI QPU, use the Opt client, set `mode="platform"` and `hardware="qpu"`, and name the device in `QuantumRun`. [Solving](solving.md) defines the full execution contract.
 
 ## Check the financial outcome
 

@@ -1,7 +1,7 @@
 {
   "package": "qpiai-finance",
-  "version": "1.0.3",
-  "python": ">=3.10,<3.15",
+  "version": "1.1.0",
+  "python": ">=3.11,<3.15",
   "pages": [
     {
       "slug": "index",
@@ -277,9 +277,9 @@
     }
   ],
   "source_sha256": {
-    "README.md": "90a804b82e9f1b985103b72cb90641c1f41259d3858c85d96f50aea901ed3a51",
+    "README.md": "008b5c4955c7da9db3f6d3441cc5b5d192b1a61a9176fe8f214a679ead398cf3",
     "docs/index.md": "66803add13dee88799cadeafe7877eb7cb360023a43ea6df652736fff17a9e90",
-    "docs/getting-started.md": "6f0276811fc58b0303f0c472b5362a4b8810d1b6f620938a8253f6b74e3f3f57",
+    "docs/getting-started.md": "c2f27c471381462d66a373126485cd318951746f38839e9a6294436c1b990aca",
     "docs/data.md": "696d66f440fa5dc71372a79d14c6d28925aa49538d15bcb5a12a4392e9ef8aa0",
     "docs/risk.md": "1476e80d1bb55ae382218de64be5457326af6fd0b296c36fd7f4b1c43bcbff60",
     "docs/scenarios.md": "4f0df922aa6f341dafadadf5d42bb334556cacded81e42e1c047c1088a75c77a",
@@ -293,23 +293,23 @@
     "docs/funding.md": "62c5127366c41ce58e181541966f89ce95e2a802aea726d518cf3d20957091b9",
     "docs/liability-matching.md": "9b88ad7ef29213fb841e96b4bfb0d870c7f5fd4d7bfa37c1fe30b3cba240ed05",
     "docs/insurance.md": "862f4213712d2ad93276f55fcc4c27729f6d38042cdddb74078feffb101f2dff",
-    "docs/collateral.md": "60733f609b0fcc5df6210a4e25aee7c242ea03b9c671d0a4b8b2f76b63be6a36",
+    "docs/collateral.md": "b3bb0f4bbab91d8e954c2292e5409c82d3beae38a5fb95ba492fec123d701895",
     "docs/settlement.md": "0689e917590936fa983fc5184c0fac5c25a53aa41846828e23dc297681a08eb9",
-    "docs/quantum.md": "72fcff9b014eb3a5b693893a81cd542014b2b65970a46a9616e30dfc2ff0f126",
-    "docs/solving.md": "602a46b60481e887fee71ba431ef2f150d4ad4bef7a8325d246fe82736407dbb",
+    "docs/quantum.md": "7f22e4e8c77f1c0d66d82af9c791cd4f9572b958d6f96ba405d9e6c2c071a98d",
+    "docs/solving.md": "d8caf8605880dce51f5d5bb667e2a99a1c33d828618e772f04c0b71189d5f2a0",
     "docs/custom-models.md": "c00328ab3f1be93014c337f5c39e8e7275f90f3fba1d976cd8df90cf8a2dec85",
-    "docs/results.md": "eec25a0c9860b7ae97954db94e5ddc9f6dbafa4eeb5ef23b0162637aec8d3bc1",
+    "docs/results.md": "6f7c16dfe270de8c9c94f3d141ac11a1b4f75ad6e2c54b62ba5b02609bb06647",
     "docs/plotting.md": "fb9604f5328ce71e3f59a145bbeb75d1e9733aa87a296f4e806e9e6428123a82",
     "docs/interchange.md": "d45d98a010a4cd727e0999f67d3e92c34387c13d8bb6598ced8cbb9a96dd6449",
-    "docs/algorithm-controls.md": "d5cf191ffa9759bf0caf2f9c6b6d569ead34b0467dac4960fe886ac28ee80cb7",
-    "docs/solver-options.md": "5aaff383dcb77d1ca0824d3bfc44dcfffeb669b3151774eba9d847287ceb7b35",
-    "docs/scip-parameters.md": "e25885ef79ace66e31b70ddb666bc9c6d76e3fe70b293d29998d1eb61be7cfb1",
-    "docs/public-api.md": "adc1d638448f49bb67f5b2021db84d58313874eb39341447aec03aa02138e1e9",
-    "automation.md": "aab7e7b684cd0345e89a108dcb6ac66f08cbcb447bfd48dda96a6a565e5844b1",
-    "CONTRIBUTING.md": "7c1e9b10745dc207ecdd3591a6e9f8f8ed2d8483bf252f6ccc863aa59093e7c6",
+    "docs/algorithm-controls.md": "721503947e4a6ffd8c03bb7add80503e189583292dc118caa511a2038f7aa960",
+    "docs/solver-options.md": "69afe1d7d9e940e022928e9d35d2dd41eaf28ba73bd7e2047e4f78e6ddf50ff2",
+    "docs/scip-parameters.md": "339f6c62356e2059f03d47129de3bca6c339e516100f1d126d8f63b15a430388",
+    "docs/public-api.md": "ff01c5077bf4967ed8d2f982157d12e742638d456e7b733dd06a0c71bacd930b",
+    "automation.md": "c71eab0e87bc198f7c21cac0ea246b34fcd72da4bbd540d27956966e6ab6f9ff",
+    "CONTRIBUTING.md": "98a550e76a15ff11c4be24de2fa44a4fd3d503e3f6b398295e5ce93314b80c44",
     "REPORTING_BUGS.md": "aac2571f92b88e57db2da07bad99b6a9dd6c8db680ba221fe03ccf3996e161f9",
     "FEATURE_REQUESTS.md": "3fe12e41b4ec69538d878d6c90897a432b987822a0f3b90bd1ecdb09741a5571",
-    "docs/citation.md": "53466b740423584da2d75672e04a3b3587877ff32b631fac10358da1c2ec587d",
+    "docs/citation.md": "64d5b32a1772e40fee5d8be5adf29422415ab8fe4ac111762295db65772d99fa",
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
   }
 }

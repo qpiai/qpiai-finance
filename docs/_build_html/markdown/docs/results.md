@@ -92,7 +92,7 @@ Additional domain entries are available through `decision`, metrics, costs, and 
 
 ## Solver and input records
 
-`solver_info` retains the provider, solver/method, problem class, execution mode, termination, solution availability, guarantee, source objective, and settings where available. Native Opt records include solver/compute times and platform problem/job identifiers. External routes retain their supported versions, requested options, recorded settings, iteration statistics, duals, bounds, or gaps; unavailable evidence remains absent or `None`. The [solver option reference](solver-options.md) defines which settings each interface records.
+`solver_info` retains the provider, solver/method, problem class, execution mode, termination, solution availability, guarantee, source objective, and settings where available. Native Opt records include solver/compute times and platform problem/job identifiers. When Opt records execution metadata, `solver_info` also carries `hardware`, `tier`, `hardware_label`, `allocation`, and `credits_used`. These describe actual execution. Local runs leave them unset. QPU runs have no classical tier. External routes retain their supported versions, requested options, recorded settings, iteration statistics, duals, bounds, or gaps; unavailable evidence remains absent or `None`. The [solver option reference](solver-options.md) defines which settings each interface records.
 
 The common solver fields are:
 
@@ -186,7 +186,7 @@ Import `from_opt` from `qpiai_finance.results`. It returns a `FinanceResult` wit
 
 For native LP/MILP/QP, class, objective sense, and complete variable names must match the restored financial formulation. For other transformed results, the retained Opt decoder checks the sample-to-source mapping; finite encoding bounds and any explicit continuous grid remain part of Opt's compilation contract.
 
-With a `PortfolioEncoding`, recovery checks encoded energy and product auxiliaries as described in [quantum optimization](quantum.md). General `opt_model` recovery checks decoded assignments, retained Opt source constraints, original Finance constraints, and source objectives. It does not independently verify encoded energy or every penalty/slack auxiliary; its verification scope is recorded in `solver_info`.
+With a `PortfolioEncoding`, recovery checks the encoded energy of returned samples and their product auxiliaries against the encoding. To replay saved IR and conversion records, call [`PortfolioEncoding.decode_result`](quantum.md#recover-a-recorded-opt-result) directly. General `opt_model` recovery checks decoded assignments, retained Opt source constraints, original Finance constraints, and rounded source objectives. Exact provider objectives, encoded energies, and penalty or slack auxiliaries remain recorded diagnostics in that route. The verification scope is recorded in `solver_info`.
 
 For objective scaling, retain the record from Finance inspection or a Finance result rather than deriving a scale from observed costs. The record requires `base=2` and a Python integer exponent in `[0, 1073]`. Accepted additional fields are `type="objective_scaling"`, boolean `range_limited`, `exact`, and `source_units_restored`, plus a `provider_values` mapping. `exact=False`, unknown fields, invalid flag types, and incompatible source classes are rejected.
 

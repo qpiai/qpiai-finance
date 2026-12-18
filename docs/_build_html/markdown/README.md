@@ -8,13 +8,15 @@ QpiAI Opt's native higher-order HUBO solver solves the polynomial in its natural
 
 Read the [user manual](docs/index.md), [getting started guide](docs/getting-started.md), or [API index](docs/public-api.md). Agents and workflow authors start with [automation.md](automation.md).
 
+Documentation: [opt-finance-docs.qpiai.tech](https://opt-finance-docs.qpiai.tech/)
+
 ## Install
 
 ```bash
 pip install qpiai-finance
 ```
 
-The distribution is `qpiai-finance`; the Python namespace is `qpiai_finance`. The package declares Python 3.10–3.14 support and installs its numerical, optimization, plotting, and QpiAI dependencies. See [installation and dependencies](docs/getting-started.md) for the complete dependency contract and environment checks.
+The distribution is `qpiai-finance`; the Python namespace is `qpiai_finance`. The package supports Python 3.11–3.14 and installs its numerical, optimization, plotting, and QpiAI dependencies. See [installation and dependencies](docs/getting-started.md) for the complete dependency contract and environment checks.
 
 ## Portfolio optimization
 
@@ -113,7 +115,7 @@ Estimate sample or exponentially weighted moments, apply explicit covariance shr
 
 ## Execution and verification
 
-Every Finance solve requires an authenticated `qpiai_opt.opt_solvers.Client`, including local execution and external solvers. Register for an Opt API key at [QpiAI Opt](https://opt.qpiai.tech/). Gate-based quantum optimization additionally requires QCloud authentication through `QpiAIQuantumAuth`; obtain its key at [QpiAI QCloud](https://qcloud.qpiai.tech/). Keep credentials in the application's secret store.
+Every Finance solve requires an authenticated `qpiai_opt.opt_solvers.Client`, including local execution and external solvers. Register for an Opt API key at [QpiAI Opt](https://opt.qpiai.tech/). QCloud quantum simulators also require a [QCloud key](https://qcloud.qpiai.tech/) through `QpiAIQuantumAuth`. Physical QpiAI QPU execution uses the Opt key with `mode="platform"`, `hardware="qpu"`, and a device named in `QuantumRun`. Keep credentials in the application's secret store.
 
 The default execution mode is `local`. QpiAI routes support `local`, `auto`, and `platform`; automatic paid fallback requires `allow_platform=True`. Clarabel, SCIP, and HRP use local execution. Platform execution is explicit and can consume credits. Modeling, inspection, evaluation, and interchange require no authentication. See [solver selection, options, and execution](docs/solving.md).
 
@@ -141,7 +143,7 @@ When the library supports published work, cite the version used. Structured meta
 @software{qpiai_finance,
   author = {{QpiAI}},
   title = {QpiAI Finance},
-  version = {1.0.3},
+  version = {1.1.0},
   url = {https://github.com/qpiai/qpiai-finance}
 }
 ```

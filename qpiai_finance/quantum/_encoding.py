@@ -1,6 +1,6 @@
 """Portfolio decoding and execution of native binary representations."""
 
-from copy import deepcopy
+from copy import copy, deepcopy
 from math import fsum
 from time import perf_counter
 
@@ -43,7 +43,9 @@ class PortfolioEncoding:
         self._objective = objective
         self._violations = violations
         self._details = details
-        self._conversion = conversion
+        self._auxiliary_products = (
+            {} if conversion is None else conversion.auxiliary_products.copy()
+        )
         self._build_time = build_time
 
     @property
@@ -79,9 +81,8 @@ class PortfolioEncoding:
     def compilation_settings(self):
         """Detached compile_portfolio arguments for source-model recovery.
 
-        Retain the source model and package versions alongside these values.
-        None strength retains Opt's automatic quadratization rule; actual
-        auxiliary coefficients and guarantees remain in transformations.
+        Rebuild historical encodings with their original Finance and Opt
+        versions. Opt's automatic conversion can change between versions.
         """
         return {
             "representation": self._details["representation"],
@@ -149,9 +150,10 @@ class PortfolioEncoding:
         bits = vector(selected, self._portfolio._ids, "selected")
         if not np.isin(bits, (0, 1)).all():
             raise ValueError("selected must contain only 0/1 bits")
-        sample = bits.astype(int).tolist()
-        if self._conversion is not None:
-            sample = self._conversion.complete_sample(sample)
+        assignment = dict(zip(self._names, bits.astype(int).tolist()))
+        for auxiliary, (left, right) in self._auxiliary_products.items():
+            assignment[auxiliary] = assignment[left] * assignment[right]
+        sample = [assignment[name] for name in self.variable_names]
         if self._details["representation"] == "ising":
             sample = [2 * bit - 1 for bit in sample]
         return sample
@@ -191,9 +193,9 @@ class PortfolioEncoding:
         evaluation["selection_penalty"] = self._details[
             "penalty"
         ] * _polynomial_value(self._violations, assignment)
-        valid = (
-            self._conversion is None
-            or self._conversion.verify_auxiliaries(assignment)
+        valid = all(
+            assignment[auxiliary] == assignment[left] * assignment[right]
+            for auxiliary, (left, right) in self._auxiliary_products.items()
         )
         evaluation["auxiliaries_valid"] = valid
         evaluation["constraints"].loc["product_auxiliaries"] = [
@@ -254,24 +256,117 @@ class PortfolioEncoding:
             ],
         ).set_index("sample")
 
-    def decode_result(self, result, *, tolerance=1e-7):
+    def decode_result(
+        self, result, *, tolerance=1e-7, problem_ir=None, quadratization=None
+    ):
         """Recover a FinanceResult from a recorded Opt result offline.
 
         Native QUBO/HUBO/Ising records must match this encoding's named
         sample order and energy. QuantumResult records additionally verify
         measured and declared residual candidates, selecting the best valid
         original financial objective. Counts retain their reported scope.
-        No sample is repaired and no authentication or execution is asserted.
-        Recorded results never establish new global financial optimality.
+        Supply the original Opt problem IR and its quadratization records
+        when replaying a different register. The source encoding must use
+        the original financial model and selection penalty. Recovery is
+        offline and never establishes new global financial optimality.
         """
         from qpiai_opt.quantum import QuantumResult
 
         from ._execution import recover
 
+        encoding = self
+        if problem_ir is not None:
+            encoding = self._recorded_encoding(problem_ir, quadratization)
+        elif quadratization is not None:
+            raise ValueError("quadratization requires the archived problem_ir")
         if isinstance(result, QuantumResult):
-            return recover(self, result, tolerance=tolerance)
-        return self._native_result(
+            return recover(encoding, result, tolerance=tolerance)
+        return encoding._native_result(
             result, tolerance=tolerance, solve_time=None
+        )
+
+    def _recorded_encoding(self, problem_ir, quadratization):
+        from qpiai_opt.opt_modeller import from_ir
+        from qpiai_opt.opt_solvers import classify
+
+        problem = from_ir(problem_ir)
+        representation = classify(problem).lower()
+        if representation not in {"hubo", "qubo", "ising"}:
+            raise ValueError("archived problem must be HUBO, QUBO or Ising")
+        if problem.sense != "MIN":
+            raise ValueError("archived Finance problem must minimize energy")
+        names = tuple(problem.variable_names or ())
+        if names[: len(self._names)] != self._names:
+            raise ValueError("archived problem must retain the asset register")
+        auxiliaries = names[len(self._names) :]
+        products = {}
+        transformations = []
+        if quadratization is not None and type(quadratization) is not list:
+            raise ValueError("quadratization must be a list of records")
+        if quadratization:
+            if (
+                representation == "hubo"
+                or len(quadratization) != 1
+                or type(quadratization[0]) is not dict
+            ):
+                raise ValueError("expected one archived quadratization record")
+            record = quadratization[0]
+            mapping = record.get("auxiliary_products")
+            if (
+                record.get("transformation") != "hubo_quadratization"
+                or type(mapping) is not dict
+                or mapping.keys() != set(auxiliaries)
+            ):
+                raise ValueError(
+                    "quadratization must map the archived auxiliaries"
+                )
+            available = set(self._names)
+            for auxiliary in auxiliaries:
+                pair = mapping[auxiliary]
+                if (
+                    not isinstance(pair, (list, tuple))
+                    or len(pair) != 2
+                    or any(not isinstance(name, str) for name in pair)
+                    or pair[0] == pair[1]
+                    or not available.issuperset(pair)
+                ):
+                    raise ValueError("invalid archived auxiliary product")
+                products[auxiliary] = tuple(pair)
+                available.add(auxiliary)
+            strength = scalar(
+                record.get("penalty_strength"), "penalty_strength"
+            )
+            if strength <= 0:
+                raise ValueError("archived product penalty must be positive")
+            transformations = [
+                {
+                    "transformation": "hubo_quadratization",
+                    "method": "shared Rosenberg products",
+                    "auxiliary_products": products.copy(),
+                    "penalty_strength": strength,
+                    "original_sense": "MIN",
+                    "decode": "discard auxiliary product variables",
+                }
+            ]
+        elif auxiliaries:
+            raise ValueError("archived auxiliaries require their product map")
+
+        encoding = copy(self)
+        encoding._problem = problem
+        encoding._auxiliary_products = products
+        encoding._details = {
+            **self._details,
+            "representation": representation,
+            "auxiliary_variables": len(products),
+            "quadratization": transformations,
+        }
+        return encoding
+
+    def _register_mismatch(self, width):
+        return (
+            f"result register has {width} variables; this encoding has "
+            f"{len(self.variable_names)}. Use the original encoding or "
+            "supply its problem_ir and quadratization records for recovery."
         )
 
     def _financial_solution(self, sample, evaluation):
@@ -297,8 +392,9 @@ class PortfolioEncoding:
     ):
         """Run an Opt native or explicitly selected gate-based algorithm.
 
-        Every solve verifies an Opt Client. Gate execution additionally uses
-        Opt's QpiAIQuantumAuth and QuantumRun, including local simulation.
+        Every solve requires an authenticated Opt Client. Simulation also
+        requires QCloud authentication. For an Opt QPU, use hardware='qpu'
+        in platform mode and name the device in QuantumRun.
         Supply an authoritative Opt algorithm explicitly; QUBO/Ising gate
         results are heuristic and checked against original finance. Native
         HUBO remains available without an algorithm. Native mode='auto'
@@ -382,6 +478,8 @@ class PortfolioEncoding:
                 "result class must match the encoded representation"
             )
         if raw.solution is not None:
+            if len(raw.solution) != len(self.variable_names):
+                raise ValueError(self._register_mismatch(len(raw.solution)))
             values = self._sample(raw.solution)
             if raw.variable_assignment != dict(
                 zip(self.variable_names, values)

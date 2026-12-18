@@ -1,6 +1,6 @@
 # Solver option reference
 
-Pass these options to `qpiai_finance.solve` after selecting the financial model and execution route. This reference describes Finance 1.0.3 with QpiAI Opt 0.0.9 and Clarabel 0.11.1. SCIP's parameter catalogue depends on its installed native build. [Solving](solving.md) defines routing, authentication, return types, and verification; [algorithm controls](algorithm-controls.md) covers gate-based optimization.
+Pass these options to `qpiai_finance.solve` after selecting the financial model and execution route. This reference describes Finance 1.1.0 with QpiAI Opt 1.1.1 and Clarabel 0.11.1. SCIP's parameter catalogue depends on its installed native build. [Solving](solving.md) defines routing, authentication, return types, and verification; [algorithm controls](algorithm-controls.md) covers gate-based optimization.
 
 Solver tolerances are separate from Finance's `tolerance=1e-7`, which checks the recovered financial decision. Options for another route are rejected rather than silently translated into an unrelated method.
 
@@ -17,7 +17,7 @@ The complete direct option set for local Finance Opt execution is:
 | `num_sweeps` | QUBO, HUBO, Ising | Positive Python integer, excluding booleans; `None` selects default. | `500` sweeps per run. |
 | `seed` | QUBO, HUBO, Ising | Python integer in `[0, 2**32-1]`, excluding booleans; `None` selects default. | `0`; sampling seed. |
 
-The local polynomial solver chooses exhaustive enumeration when there are at most 20 active variables and exact work is at most 2,000,000. An active variable occurs in a nonzero nonconstant term. Exact work is `2**active_variables * max(1, active_variables + sum(nonconstant_term_degrees))`. Otherwise it uses native annealing. Enumeration does not use read/sweep/seed controls and records an empty effective-settings dictionary. The strategy follows the compiled problem, including auxiliaries and interactions; it is not an option to request a global proof above those limits.
+The local polynomial solver chooses exhaustive enumeration when there are at most 20 active variables and exact work is at most 2,000,000. An active variable occurs in a nonzero nonconstant term. Exact work is `2**active_variables * max(1, active_variables + sum(nonconstant_term_degrees))`. Otherwise it uses native annealing. Enumeration does not use read/sweep/seed controls and records an empty effective-settings dictionary. Opt also accepts integral floats for `node_limit`, `num_reads`, `num_sweeps`, and `seed`. The strategy follows the compiled problem, including auxiliaries and interactions; it is not an option to request a global proof above those limits.
 
 ### Local capacity
 
@@ -40,17 +40,19 @@ Platform calls may consume credits. Finance constructs the algebraic/file repres
 
 | Option | Type and allowed values | Default and meaning |
 | --- | --- | --- |
-| `timeout` | Finite real `> 0`, excluding booleans. | LP/MILP `600.0` seconds; polynomial classes `5400.0`. Job-wait budget beginning after submission, not an overall end-to-end deadline. Expiry does not cancel the job. |
-| `poll_interval` | Finite real `> 0`, excluding booleans. | `5.0` seconds between status polls. |
-| `request_timeout` | Positive finite non-Boolean real or `None`. | `None` uses client request timeout, normally 60 seconds. Applies separately to submission/result requests. |
+| `timeout` | Finite real in `(0, threading.TIMEOUT_MAX)`, excluding booleans. | LP/MILP `600.0` seconds; polynomial classes `5400.0`. Job-wait budget beginning after submission, not an overall end-to-end deadline. Expiry does not cancel the job. |
+| `poll_interval` | Finite real in `(0, threading.TIMEOUT_MAX)`, excluding booleans. | `5.0` seconds between status polls. |
+| `request_timeout` | Finite non-Boolean real in `(0, threading.TIMEOUT_MAX)` or `None`. | `None` uses client request timeout, normally 60 seconds. Applies separately to submission/result requests. |
 | `name` | Nonblank stripped string or `None`. | `None` generates a problem name. |
 | `experiment_id` | Path-safe nonempty string or `None`. | `None` uses client/solver experiment selection. |
 | `experiment_name` | Nonblank stripped string or `None`. | `None` uses configured/default experiment name. |
 | `compute_resource_id` | Path-safe nonempty string or `None`. | `None` permits provider resource selection. |
+| `hardware` | `"auto"`, `"cpu"`, `"gpu"`, or `None`. | Omission, `"auto"`, and `None` leave the choice to Opt. |
+| `tier` | Path-safe classical tier name, `"auto"`, or `None`. | Omission, `"auto"`, and `None` leave the choice to Opt. |
 | `queue` | Python boolean; QUBO/HUBO/Ising only. | `True` enables event-stream monitoring; `False` uses polling. |
 | `workspace_id`, `project_id` | Path-safe nonempty strings or `None`; LP/MILP only. | `None` uses storage defaults. Scope uploaded model storage. |
 
-Path-safe IDs use ASCII letters, digits, `.`, `_`, `-`, `~`; `.` and `..` are rejected. Experiment ID/name select context rather than financial data. A failed or ambiguous wait/submission does not authorize duplicate work; retain returned problem/job identifiers and reconcile them before retrying.
+Path-safe IDs use ASCII letters, digits, `.`, `_`, `-`, `~`; `.` and `..` are rejected. Classical `hardware` and `tier` apply only with `mode="platform"`. Opt ignores case and surrounding spaces and decides compatibility and account access. Experiment ID/name select context rather than financial data. A failed or ambiguous wait/submission does not authorize duplicate work; retain returned problem/job identifiers and reconcile them before retrying.
 
 ### Platform LP/MILP configuration
 

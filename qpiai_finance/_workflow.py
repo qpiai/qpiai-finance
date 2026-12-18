@@ -288,7 +288,8 @@ def solve(
     source-constraint tolerance in each row's source units. It does not
     alter backend feasibility tolerances or financial constraints.
     Gate algorithms and QuantumRun execution settings require an explicit
-    PortfolioEncoding and Quantum runtime authentication in addition to Opt.
+    PortfolioEncoding. Simulators also require QCloud authentication.
+    Use hardware='qpu' in platform mode for a named QpiAI Opt QPU.
     """
     from .quantum import PortfolioEncoding, compile_portfolio
 

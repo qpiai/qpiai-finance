@@ -6,17 +6,17 @@ Construct a financial model, inspect its mathematical representation, select exe
 
 Every Finance solve requires `client=Client(api_key=...)` from `qpiai_opt.opt_solvers`. This includes Clarabel, SCIP, HRP, and local gate-based optimization. Key verification requires connectivity. Local execution refers to where computation runs, not disconnected authentication. Register for an Opt key at [QpiAI Opt](https://opt.qpiai.tech/) and load it from the application's secret store.
 
-Gate-based quantum execution additionally requires active QCloud authentication using `QpiAIQuantumAuth` from `qpiai_opt.quantum`. Obtain its key from [QpiAI QCloud](https://qcloud.qpiai.tech/).
+Local and QCloud quantum simulators also require active QCloud authentication using `QpiAIQuantumAuth` from `qpiai_opt.quantum`. Obtain its key from [QpiAI QCloud](https://qcloud.qpiai.tech/). Physical QpiAI QPUs use the Opt client alone.
 
 The supported execution choices are:
 
 | Route | Modes | Behavior |
 | --- | --- | --- |
 | QpiAI Opt without a gate algorithm | `local`, `auto`, `platform` | `local` is the default. `auto` follows Opt's local-first routing. Paid fallback requires `allow_platform=True`. `platform` explicitly selects platform execution. |
-| Gate-based quantum optimization | `local`, `platform` | Requires an explicit QUBO/Ising `PortfolioEncoding` and an Opt algorithm. `auto` and `allow_platform=True` are rejected. |
+| Gate-based quantum optimization | `local`, `platform` | Requires an explicit QUBO/Ising `PortfolioEncoding` and an Opt algorithm. Platform runs require `execution.device_name`. Set `hardware="qpu"` for a physical device on Opt. For a platform simulator, omit `hardware` or use `"auto"`. |
 | Clarabel, SCIP, HRP | `local` | Other modes and `allow_platform=True` are rejected. |
 
-Platform execution can consume credits. QpiAI Opt's current platform route supports its documented MILP and binary-polynomial classes; QP is local-only. An authentication, validation, or transport failure does not authorize a different route or a paid retry. See [Opt routing](https://github.com/qpiai/qpiai-opt/blob/main/docs/local-solving.md) for native capacity limits, provider settings, and fallback behavior.
+Platform execution can consume credits. The Opt platform supports LP, MILP, and the documented binary-polynomial classes. QP runs locally. An authentication, validation, or transport failure does not authorize a different route or a paid retry. See [Opt routing](https://github.com/qpiai/qpiai-opt/blob/main/docs/local-solving.md) for native capacity limits, provider settings, and fallback behavior.
 
 ## Default solver selection
 
@@ -128,7 +128,7 @@ solve(
 | `mode` | `"local"`, `"auto"`, or `"platform"`; ordinary Finance model routing accepts case-insensitive mode spelling. The route restrictions above apply. |
 | `solver` | Supported lowercase name or `None` for the model's default. |
 | `algorithm` | Optional Opt `QAOA`, `VQE`, `SamplingVQE`, `RecursiveQAOA`, or `ADAPTQAOA` instance. Requires explicit eligible `PortfolioEncoding`. |
-| `execution` | Opt `QuantumRun` for a gate algorithm; `None` uses its default. Rejected without an algorithm. |
+| `execution` | Opt `QuantumRun` for a gate algorithm. Local simulation defaults to `QuantumRun()`. For platform quantum execution, supply the device name. See [Opt sample selection](algorithm-controls.md#circuit-construction-and-execution). Omit this parameter for classical solves. |
 | `allow_platform` | Python boolean; default `False`. Permits Opt's automatic paid fallback only in its supported route. |
 | `tolerance` | Finite nonnegative real scalar; absolute Finance verification tolerance in each constraint row's source units. Default `1e-7`. |
 | `**options` | Settings for the selected solver route, described below. |
@@ -171,7 +171,7 @@ The model must support SCIP. CVXPY-backed SCIP uses CVXPY's solver interface. Di
 
 ### HRP and gate algorithms
 
-HRP accepts no solve options; configure linkage through the portfolio method. Gate-based solve options belong to the algorithm object and `QuantumRun`, rather than arbitrary `**options`. See [quantum-inspired and gate-based quantum optimization](quantum.md) for compatibility, controls, samples, and recovery.
+HRP accepts no solve options; configure linkage through the portfolio method. Set gate-based algorithm and execution controls on the algorithm object and `QuantumRun`. For a physical QPU, pass `hardware="qpu"` to `solve()`. Classical solver options are rejected for gate algorithms. See [quantum-inspired and gate-based quantum optimization](quantum.md) for compatibility, controls, samples, and recovery.
 
 ## Result acceptance
 
@@ -191,6 +191,6 @@ Full fields, domain tables, proof scope, interchange, and replay are described i
 | Solver infeasibility | Inspect the model and constraints; a structural validation result does not imply feasibility. |
 | Limit with incumbent | Check source feasibility, objective, and available bound/gap against application requirements. |
 | Ambiguous platform submission | Reconcile existing jobs using Opt's job API before retrying. A timeout does not establish that no job was created. |
-| Recorded result available | Retain the original model and compilation metadata; recover with `results.from_opt` or `PortfolioEncoding.decode_result`. |
+| Recorded result available | Recover with `results.from_opt` or `PortfolioEncoding.decode_result`. Preserve the [original encoding records](quantum.md#recover-a-recorded-opt-result) when replaying portfolio results across releases. |
 
-Finance has no separate nonblocking job scheduler. For explicit asynchronous Opt work, use [Opt's submission and retrieval API](https://github.com/qpiai/qpiai-opt/blob/main/automation.md#nonblocking-platform-lifecycle), retain the exact submitted representation and metadata, and perform Finance result recovery after retrieval.
+Finance has no separate nonblocking job scheduler. For explicit asynchronous Opt work, use [Opt's submission and retrieval API](https://github.com/qpiai/qpiai-opt/blob/main/automation.md#run-a-platform-job-without-waiting), retain the exact submitted representation and metadata, and perform Finance result recovery after retrieval.

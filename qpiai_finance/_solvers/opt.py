@@ -53,7 +53,7 @@ def _objective_scale(model, problem_class):
         else model.objective.constant
     )
     largest = max(float(nonzero.max()), abs(float(offset)))
-    # Opt 0.0.9 rejects finite linear costs at or above 1e20.
+    # Opt rejects finite linear costs at or above 1e20.
     headroom = frexp(1e20)[1] - frexp(largest)[1]
     if ldexp(largest, headroom) >= 1e20:
         headroom -= 1

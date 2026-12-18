@@ -2,7 +2,7 @@
 
 Financial practitioners can use the [portfolio compiler](quantum.md) to express investment selection in portfolio terms. Researchers can then select the algorithm, parameterization, initial state, mixer, optimizer, and circuit execution settings on that same retained financial problem.
 
-Import the controls on this page from `qpiai_opt.quantum`. Finance 1.0.3 uses Opt 0.0.9. These are dependency objects accepted by Finance's `algorithm` and `execution` arguments, rather than a separate Finance algorithm hierarchy. All Finance gate solves require an explicit pairwise QUBO/Ising `PortfolioEncoding`, an Opt client, and QCloud authentication. Native HUBO execution uses [solver options](solver-options.md) instead.
+Import the controls on this page from `qpiai_opt.quantum`. Finance 1.1.0 uses Opt 1.1.1. These are dependency objects accepted by Finance's `algorithm` and `execution` arguments, rather than a separate Finance algorithm hierarchy. Finance gate-based solves require an explicit QUBO or Ising `PortfolioEncoding` and an Opt client. QCloud simulators additionally require QCloud authentication. Native HUBO execution uses [solver options](solver-options.md) instead.
 
 Algorithm configurations are frozen dataclasses. Initial parameter vectors, basis-bit sequences, and custom pools are copied to tuples. Auxiliary/execution configurations are frozen keyword-only Pydantic models; unknown fields are rejected. Circuit objects and callbacks remain caller-owned and must remain stable during inspection/execution. Invalid types and incompatible settings raise `TypeError`, `ValueError`, or Pydantic validation errors, before execution where the incompatibility can be checked.
 
@@ -71,7 +71,7 @@ Each omitted `qaoa` creates a separate default QAOA configuration.
 | `min_variables` | Python integer in `[1,20]`, default `10`; desired residual width. Excludes booleans. Reduction can continue further to satisfy exact residual-work limits. |
 | `eliminations_per_step` | Positive Python integer, default `1`; maximum disjoint pair relations committed in each reduction stage. Excludes booleans. |
 
-The algorithm estimates correlations from optimized-stage samples, fixes selected spin relations, reduces the problem, solves the residual through Opt's exact local Ising route, and reconstructs full-register candidates. An exact residual does not prove the original optimum because correlation-based elimination is heuristic. It requires the compiled local runtime and QCloud authentication in both execution modes.
+The algorithm estimates correlations from optimized-stage samples, fixes selected spin relations, reduces the problem, solves the residual through Opt's exact local Ising route, and reconstructs full-register candidates. Correlation-based elimination is heuristic. The algorithm requires the Opt local runtime. QCloud simulators require QCloud authentication. QpiAI QPU execution uses the Opt client.
 
 A problem already within the residual threshold can execute locally with no circuit stage; diagnostics identify that exact residual route. Platform zero-stage requests are rejected because they would execute no platform circuit. Lower `min_variables` when a reduction stage is intended. There is no static `build_circuit` method for this changing-register algorithm.
 
@@ -153,7 +153,7 @@ Paired XX/YY rotations preserve group Hamming weight. Finance additionally requi
 | `linear_terms`, `quadratic_terms` | Integer field/coupling counts. |
 | `max_locality` | Integer largest number of qubits in a retained term; zero for a constant problem. |
 | `diagonal` | Boolean; true for Finance's eligible QUBO/Ising encodings. |
-| `logical_circuit` | `None` or dictionary with `depth: int`, `size: int`, and `gate_counts: dict[str, int]`. Custom QAOA mixers, ADAPT-QAOA, and RecursiveQAOA report `None` because inspection does not build their final circuit. |
+| `logical_circuit` | `None` or a dictionary with `depth: int`, `size: int`, `gate_counts: dict[str, int]`, and `num_qubits: int \| None`. `num_qubits` is the logical register width when available. Inspection can omit the circuit for custom mixers and adaptive or recursive algorithms. |
 
 The following fields depend on the algorithm:
 
@@ -182,19 +182,20 @@ Direct `.run` returns an Opt `QuantumResult`; it does not perform Finance's sour
 ```python
 QuantumRun(
     *, shots=1024, experiment_name=None, timeout=None,
-    seed=None, device_name=None,
+    seed=None, device_name=None, sample_selection="best",
 )
 ```
 
 | Field | Type, allowed values, and default behavior |
 | --- | --- |
-| `shots` | Strict positive integer, default `1024`; shots per circuit execution. |
-| `experiment_name` | Nonblank stripped string or `None` (default). Platform omission selects `"Default Experiment"`; an explicit name must identify an existing experiment. |
-| `timeout` | Positive finite non-Boolean real or `None` (default). Platform per-circuit timeout in seconds; rejected locally. It is not a whole-algorithm deadline. |
+| `shots` | Strict positive integer, default `1024`. Shots per circuit execution. The Opt QPU limit is 100,000. |
+| `experiment_name` | Nonblank stripped string or `None` (default). An explicit name identifies an existing platform experiment. With `None`, QCloud uses `"Default Experiment"`. On Opt, the client experiment takes precedence over that default. |
+| `timeout` | Positive finite non-Boolean real or `None` (default). Platform circuit-job timeout in seconds. Opt QPU runs default to 5,400 seconds and require a value below `threading.TIMEOUT_MAX`. Omit it for local simulation. |
 | `seed` | Strict integer in `[0,2**32-1]` or `None` (default). Local sampling, supported initialization, and SPSA randomness; rejected on the platform. |
-| `device_name` | Nonblank stripped string or `None` (default). Platform omission selects `"QpiAI-Indus-1"`; rejected locally. `"QpiAI-QSV-Local"` is not a platform device. Available platform names follow QCloud device access. |
+| `device_name` | Nonblank stripped string or `None` (default). Required for platform execution. Use an Opt-listed device for `hardware="qpu"` or an available QCloud simulator otherwise. Omit it for local simulation. |
+| `sample_selection` | Opt uses `"best"` (default) for the best encoded candidate or `"most_likely"` for the most frequent final-circuit sample. RecursiveQAOA supports `"best"`. Finance reports its own best financially feasible candidate and retains Opt's selection and diagnostics. |
 
-Omitted Finance `execution` uses `QuantumRun()`. Modes are exactly local/platform; automatic fallback and arbitrary solve options are rejected. QCloud authentication is required for both, and Finance additionally verifies the Opt client. A variational run can execute many circuits, plus final measurements and adaptive selection work. Shots and timeout are per circuit, not aggregate budgets. [Quantum results](quantum.md#gate-based-quantum-result-data) defines candidate, history, and execution diagnostics; [Opt's gate API](https://github.com/qpiai/qpiai-opt/blob/main/docs/api-quantum.md) covers its full dependency-level result types.
+Omitted `execution` uses `QuantumRun()`. Use `mode="local"` for in-process simulation or `mode="platform"` with a device name. Select Opt QPU execution with `hardware="qpu"`. Opt validates and authenticates QPU requests. Simulator runs require both an authenticated Opt client and QCloud authentication. A variational run can execute many circuits. See [quantum results](quantum.md#gate-based-quantum-result-data) and the [Opt gate API](https://github.com/qpiai/qpiai-opt/blob/main/docs/api-quantum.md).
 
 ## Recorded algorithm diagnostics
 
@@ -211,13 +212,27 @@ Finance stores Opt's JSON-form diagnostics in `result.solver_info["quantum"]`. T
 | `parameter_history` | List of finite-float parameter lists retained by the optimizer; empty if unavailable. Adaptive layers can have different vector lengths. |
 | `counts` | Dictionary from MSB-first bitstrings to positive integer counts. QAOA, VQE, SamplingVQE, and ADAPT-QAOA report final measurements here; RecursiveQAOA reports reconstructed observations across stages. |
 | `candidates` | List of sample dictionaries described below; the observation scope can include more circuits than `counts`. |
-| `job_ids` | List of platform job-ID strings, empty when none. |
-| `logical_circuit` | `None` or the `depth`, `size`, and `gate_counts` dictionary defined in the inspection report. This describes the final circuit, or last QAOA stage for RecursiveQAOA. |
-| `qpu_metadata` | List of JSON-compatible backend metadata dictionaries. Keys depend on the backend response; local execution may supply simulator metadata. |
+| `sample_selection`, `sense` | Opt selection rule and encoded objective sense. |
+| `best_sample`, `most_likely_sample` | Opt sample summaries, or `None` when unavailable. Finance verifies and ranks the recorded candidates in financial units. |
+| `job_ids` | List of Opt or QCloud job ID strings, empty when none. |
+| `qos_job_ids` | Device job IDs recorded for Opt QPU execution, empty when none. |
+| `logical_circuit` | `None` or the `depth`, `size`, `gate_counts`, and `num_qubits` dictionary defined in the inspection report. This describes the final circuit, or last QAOA stage for RecursiveQAOA. |
+| `qpu_metadata` | List of JSON-compatible backend metadata dictionaries. For Opt QPU runs, entries retain Opt job IDs and available device job IDs, shot counts, and timings. |
 | `transformations` | List of JSON-compatible transformation dictionaries retaining representation and spin-to-Pauli conversions. |
 | `algorithm_metadata` | JSON-compatible algorithm-specific dictionary described below. |
 
-Each `candidates` entry contains `bitstring: str`, `count: int`, `probability: float`, `internal_energy: float`, `objective: float | None`, `feasible: bool | None`, `solution: list[int | float] | None`, and `variable_assignment: dict[str, int | float] | None`. These are provider values for the encoded optimization problem. `internal_energy` uses its minimization convention; `objective` restores the encoded problem's declared sense. `solution` follows the encoded variable order and `variable_assignment` uses its names. Finance independently verifies these against the retained encoding and original financial model. A recursive residual-only candidate is recorded separately in `algorithm_metadata`, without invented measurement observations.
+Each entry in `candidates` reports Opt's values for one measured sample.
+
+| Field | Type and meaning |
+| --- | --- |
+| `bitstring` | `str` in most-significant-bit-first order. |
+| `count`, `probability` | Positive observation count (`int`) and its share of the reported candidate population (`float`). |
+| `internal_energy`, `objective` | Energy in Opt's minimization convention (`float`) and objective in the encoded problem's declared sense (`float \| None`). |
+| `exact_objective` | Exact objective as a rational string, or `None` when absent. |
+| `feasible` | Opt's feasibility flag (`bool \| None`) for the encoded optimization problem. |
+| `solution`, `variable_assignment` | Values in the encoded variable order (`list[int \| float] \| None`) and by variable name (`dict[str, int \| float] \| None`). |
+
+For `PortfolioEncoding` recovery, Finance checks the bitstrings, assignments, counts, probabilities, energies, and reported exact objectives. It computes financial feasibility separately and writes it to `tables["quantum_samples"]["feasible"]`. The Opt flag stays in `solver_info["quantum"]`. Recursive residual-only candidates appear in `algorithm_metadata` without measurement counts. See [portfolio result recovery](quantum.md#recover-a-recorded-opt-result).
 
 ### Algorithm metadata
 
@@ -227,7 +242,7 @@ Each `candidates` entry contains `bitstring: str`, `count: int`, `probability: f
 | VQE | `ansatz: str` (configured name or `"custom"`), `variational_energy: float`, `optimizer_message: str`, and `candidate_distribution: str`. An optimization input also includes `optimization_offset: float`. The variational energy is not a financial feasibility or optimality certificate. |
 | SamplingVQE | `ansatz: str`, `aggregation` (float alpha or `"expectation"`), `optimized_aggregate: float`, and `candidate_distribution: str`; an optimization input also includes `optimization_offset: float`. |
 | ADAPT-QAOA | `operator_pool: str`, `operator_pool_size: int`, `optimization_offset: float`, `operator_sequence: list[str]`, `layers: int`, `selection_gamma: float`, `gradient_tolerance: float`, `final_gradient_norm: float`, `selection_history: list[dict]`, and `candidate_distribution: str`. Each selection record contains zero-based `layer: int`, `gradient_norm: float`, `selected_operator: str`, and signed `selected_gradient: float`. |
-| RecursiveQAOA | `reductions: list[dict]`, `quantum_stages: int`, `quantum_execution_performed: bool`, `residual_variables: int`, `residual_solver: str`, `residual_objective: float`, `optimization_offset: float`, `reconstructed_internal_energy: float`, `residual_candidate: dict`, and `candidate_distribution: str`. The residual candidate has `bitstring: str`, `objective: float`, and `feasible: bool`. |
+| RecursiveQAOA | `reductions: list[dict]`, `quantum_stages: int`, `quantum_execution_performed: bool`, `residual_variables: int`, `residual_solver: str`, `residual_objective: float`, `optimization_offset: float`, `reconstructed_internal_energy: float`, `residual_candidate: dict`, and `candidate_distribution: str`. The residual candidate has `bitstring: str`, `objective: float`, and `feasible: bool`. Records can also include `exact_objective: str \| None` and `variable_assignment: dict[str, int \| float]`. |
 
 A recursive reduction record contains `input_variables: int`, `output_variables: int`, `relations: list[dict]`, and two-element integer lists `objective_history_range` and `parameter_history_range`. The ranges are half-open slices of the combined histories. Each relation contains original-register indices `eliminated: int`, `retained: int`, `sign: int` (`-1` or `1`), `correlation: float`, and `absolute_correlation: float`; it imposes `spin[eliminated] = sign * spin[retained]`. Residual objective and reconstructed internal energy belong to different representations and must not be compared as financial objectives without the recorded conversion.
 

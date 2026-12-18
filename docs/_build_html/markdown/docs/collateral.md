@@ -60,7 +60,7 @@ Read-only properties return detached `asset_ids`, `pledge_ids`, and `dates` Indi
 
 For pledge quantity $q_j$, its delivered adjusted value at a covered requirement date is $q_jp_{t,a(j)}(1-h_{tj})f_{tj}$. Coverage for an obligation/date is the sum over its delivered permitted pledges. Prices are native currency, haircuts are fractions, and $f$ converts valuation to the obligation currency. This FX rate values collateral; it does not execute a currency trade.
 
-The objective is $\sum_j\texttt{unit_cost}_j q_j$ in reporting currency. Unit costs already cover the full term. Finance does not annualize them or convert them from inventory/obligation currencies.
+The objective is $\sum_j\texttt{unit\_cost}_j q_j$ in reporting currency. Unit costs already cover the full term. Finance does not annualize them or convert them from inventory/obligation currencies.
 
 ## Dated assumptions
 

@@ -28,7 +28,7 @@
 <p>Construct a financial model, inspect its mathematical representation, select execution, and check the resulting financial decision. Finance's <code>solve</code> returns financial coordinates and recalculates source constraints and economics. It uses QpiAI Opt, Clarabel, SCIP, or the configured portfolio construction method according to the model and selected solver.</p>
 <h2 id="authentication-and-execution-modes">Authentication and execution modes</h2>
 <p>Every Finance solve requires <code>client=Client(api_key=...)</code> from <code>qpiai_opt.opt_solvers</code>. This includes Clarabel, SCIP, HRP, and local gate-based optimization. Key verification requires connectivity. Local execution refers to where computation runs, not disconnected authentication. Register for an Opt key at <a href="https://opt.qpiai.tech/">QpiAI Opt</a> and load it from the application's secret store.</p>
-<p>Gate-based quantum execution additionally requires active QCloud authentication using <code>QpiAIQuantumAuth</code> from <code>qpiai_opt.quantum</code>. Obtain its key from <a href="https://qcloud.qpiai.tech/">QpiAI QCloud</a>.</p>
+<p>Local and QCloud quantum simulators also require active QCloud authentication using <code>QpiAIQuantumAuth</code> from <code>qpiai_opt.quantum</code>. Obtain its key from <a href="https://qcloud.qpiai.tech/">QpiAI QCloud</a>. Physical QpiAI QPUs use the Opt client alone.</p>
 <p>The supported execution choices are:</p>
 <table>
 <thead>
@@ -47,7 +47,7 @@
 <tr>
 <td>Gate-based quantum optimization</td>
 <td><code>local</code>, <code>platform</code></td>
-<td>Requires an explicit QUBO/Ising <code>PortfolioEncoding</code> and an Opt algorithm. <code>auto</code> and <code>allow_platform=True</code> are rejected.</td>
+<td>Requires an explicit QUBO/Ising <code>PortfolioEncoding</code> and an Opt algorithm. Platform runs require <code>execution.device_name</code>. Set <code>hardware="qpu"</code> for a physical device on Opt. For a platform simulator, omit <code>hardware</code> or use <code>"auto"</code>.</td>
 </tr>
 <tr>
 <td>Clarabel, SCIP, HRP</td>
@@ -56,7 +56,7 @@
 </tr>
 </tbody>
 </table>
-<p>Platform execution can consume credits. QpiAI Opt's current platform route supports its documented MILP and binary-polynomial classes; QP is local-only. An authentication, validation, or transport failure does not authorize a different route or a paid retry. See <a href="https://github.com/qpiai/qpiai-opt/blob/main/docs/local-solving.md">Opt routing</a> for native capacity limits, provider settings, and fallback behavior.</p>
+<p>Platform execution can consume credits. The Opt platform supports LP, MILP, and the documented binary-polynomial classes. QP runs locally. An authentication, validation, or transport failure does not authorize a different route or a paid retry. See <a href="https://github.com/qpiai/qpiai-opt/blob/main/docs/local-solving.md">Opt routing</a> for native capacity limits, provider settings, and fallback behavior.</p>
 <h2 id="default-solver-selection">Default solver selection</h2>
 <p>Finance uses the configured financial formulation to select a default. Explicit selection does not request a fallback search among unrelated providers.</p>
 <table>
@@ -317,7 +317,7 @@
 </tr>
 <tr>
 <td><code>execution</code></td>
-<td>Opt <code>QuantumRun</code> for a gate algorithm; <code>None</code> uses its default. Rejected without an algorithm.</td>
+<td>Opt <code>QuantumRun</code> for a gate algorithm. Local simulation defaults to <code>QuantumRun()</code>. For platform quantum execution, supply the device name. See <a href="algorithm-controls.html#circuit-construction-and-execution">Opt sample selection</a>. Omit this parameter for classical solves.</td>
 </tr>
 <tr>
 <td><code>allow_platform</code></td>
@@ -355,7 +355,7 @@
 </code></pre></div>
 <p>The model must support SCIP. CVXPY-backed SCIP uses CVXPY's solver interface. Direct SCIP execution for exact nonlinear investment models accepts only <code>scip_params</code> and <code>verbose</code>. <code>scip_params</code> must be a dictionary with string keys; <code>verbose</code> must be a Python boolean. The <a href="solver-options.html#scip-controls">SCIP controls</a> and <a href="scip-parameters.html">full parameter catalogue</a> define fields, native defaults, ranges, and meanings. Direct execution starts with <code>numerics/feastol=1e-9</code> unless explicitly overridden, adjusts <code>numerics/epsilon</code> consistently when needed, and records effective settings. Native bounds and gaps are reported when available.</p>
 <h3 id="hrp-and-gate-algorithms">HRP and gate algorithms</h3>
-<p>HRP accepts no solve options; configure linkage through the portfolio method. Gate-based solve options belong to the algorithm object and <code>QuantumRun</code>, rather than arbitrary <code>**options</code>. See <a href="quantum.html">quantum-inspired and gate-based quantum optimization</a> for compatibility, controls, samples, and recovery.</p>
+<p>HRP accepts no solve options; configure linkage through the portfolio method. Set gate-based algorithm and execution controls on the algorithm object and <code>QuantumRun</code>. For a physical QPU, pass <code>hardware="qpu"</code> to <code>solve()</code>. Classical solver options are rejected for gate algorithms. See <a href="quantum.html">quantum-inspired and gate-based quantum optimization</a> for compatibility, controls, samples, and recovery.</p>
 <h2 id="result-acceptance">Result acceptance</h2>
 <p>Use <code>result.feasible</code> to determine whether the recovered primary decision satisfies Finance's original constraints. Use <code>result.optimality_proven</code> independently when the application requires an optimum. A limit termination can still have a feasible incumbent; inspect both the status and decision evidence.</p>
 <p>Without an incumbent, ordinary financial results contain no decision, objective, or financial evaluation tables. A recovered candidate that fails original financial checks has <code>status="verification_failed"</code>. For a feasible candidate, if a backend claims an optimum but its objective disagrees with the recalculated financial objective, the result has <code>status="objective_mismatch"</code> and no proven optimum. Inconsistent solver reconstruction also removes the proof claim.</p>
@@ -395,11 +395,11 @@
 </tr>
 <tr>
 <td>Recorded result available</td>
-<td>Retain the original model and compilation metadata; recover with <code>results.from_opt</code> or <code>PortfolioEncoding.decode_result</code>.</td>
+<td>Recover with <code>results.from_opt</code> or <code>PortfolioEncoding.decode_result</code>. Preserve the <a href="quantum.html#recover-a-recorded-opt-result">original encoding records</a> when replaying portfolio results across releases.</td>
 </tr>
 </tbody>
 </table>
-<p>Finance has no separate nonblocking job scheduler. For explicit asynchronous Opt work, use <a href="https://github.com/qpiai/qpiai-opt/blob/main/automation.md#nonblocking-platform-lifecycle">Opt's submission and retrieval API</a>, retain the exact submitted representation and metadata, and perform Finance result recovery after retrieval.</p></article><footer class="page-footer"><p><a href="automation.html">Automation guide</a> · QpiAI Finance 1.0.3</p><div class="pager"><a class="pager-card previous" href="quantum.html"><span>Previous</span><strong>Quantum-inspired and gate-based optimization</strong></a><a class="pager-card next" href="custom-models.html"><span>Next</span><strong>Custom models and compilation</strong></a></div></footer></main>
+<p>Finance has no separate nonblocking job scheduler. For explicit asynchronous Opt work, use <a href="https://github.com/qpiai/qpiai-opt/blob/main/automation.md#run-a-platform-job-without-waiting">Opt's submission and retrieval API</a>, retain the exact submitted representation and metadata, and perform Finance result recovery after retrieval.</p></article><footer class="page-footer"><p><a href="automation.html">Automation guide</a> · QpiAI Finance 1.1.0</p><div class="pager"><a class="pager-card previous" href="quantum.html"><span>Previous</span><strong>Quantum-inspired and gate-based optimization</strong></a><a class="pager-card next" href="custom-models.html"><span>Next</span><strong>Custom models and compilation</strong></a></div></footer></main>
 <aside class="toc" aria-label="On this page"><div class="toc-inner"><h2>On this page</h2><a class="toc-level-2" href="#authentication-and-execution-modes">Authentication and execution modes</a><a class="toc-level-2" href="#default-solver-selection">Default solver selection</a><a class="toc-level-2" href="#common-python-operations">Common Python operations</a><a class="toc-level-3" href="#validate">validate</a><a class="toc-level-3" href="#inspect">inspect</a><a class="toc-level-3" href="#solve">solve</a><a class="toc-level-2" href="#solver-options">Solver options</a><a class="toc-level-3" href="#qpiai-opt">QpiAI Opt</a><a class="toc-level-3" href="#clarabel-through-cvxpy">Clarabel through CVXPY</a><a class="toc-level-3" href="#scip">SCIP</a><a class="toc-level-3" href="#hrp-and-gate-algorithms">HRP and gate algorithms</a><a class="toc-level-2" href="#result-acceptance">Result acceptance</a><a class="toc-level-2" href="#failures-and-recovery">Failures and recovery</a></div></aside>
 </div>
 <div class="search-backdrop" id="search-backdrop" hidden><div class="search-dialog" role="dialog" aria-modal="true" aria-label="Documentation search"><div class="search-box"><input id="search-input" type="search" autocomplete="off" placeholder="Search APIs, models, fields, limits, and errors"><button id="search-close" type="button">Esc</button></div><div class="search-results" id="search-results"></div></div></div>

@@ -39,3 +39,5 @@ html[data-theme="dark"] .highlight [class^="m"] { color: #c6acf0; }
   border-left: 3px solid var(--border);
   padding-left: 10px;
 }
+
+.doc-content div.arithmatex{max-width:100%;overflow-x:auto;overflow-y:hidden}

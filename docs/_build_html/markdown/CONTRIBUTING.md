@@ -45,7 +45,7 @@ Follow PEP 8 and the repository's Ruff configuration. Use conventional financial
 
 Validate the behavior changed, including relevant numerical boundaries and failure paths. For financial formulations, compare source objectives, constraints, and accounting with an independent calculation. Performance claims require the same financial problem, hardware, tolerances, and resource budget for every method compared. Include model construction and verification when reporting end-to-end latency.
 
-Every Finance solve requires Opt authentication. Gate-based execution additionally requires QCloud authentication. Keep credentials outside source, documentation, reports, and serialized models. Paid platform work must be explicitly selected and authorized; ordinary contribution checks must not submit it automatically.
+Every Finance solve requires Opt authentication. QCloud quantum simulators also require QCloud authentication. Physical QpiAI QPU runs use the Opt client. Keep credentials outside source, documentation, reports, and serialized models. Select and authorize paid platform work explicitly. Keep ordinary contribution checks local.
 
 Reason thoroughly as to what is naturally the responsibility of this library and what components it shall build and enforce, versus what it shall reuse.
 

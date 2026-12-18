@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qpiai-finance"
-version = "1.0.3"
+version = "1.1.0"
 description = "Financial modeling, risk analysis, quantum-inspired and gate-based optimization"
 readme = "README.md"
-requires-python = ">=3.10,<3.15"
+requires-python = ">=3.11,<3.15"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{name = "QpiAI"}]
@@ -30,7 +30,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "qpiai-opt[quantum]==0.0.9",
+    "qpiai-opt[quantum]==1.1.1",
     "numpy>=1.26,<3",
     "scipy>=1.15,<2",
     "pandas>=2.2,<4",
@@ -71,7 +71,7 @@ markers = [
 
 [tool.ruff]
 line-length = 79
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W"]

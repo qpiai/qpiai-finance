@@ -31,7 +31,8 @@
 python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>check
 python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from importlib.metadata import version; print(version('qpiai-finance'))"</span>
 </code></pre></div>
-<p>The package declares Python <code>&gt;=3.10,&lt;3.15</code>. Installation also requires compatible distributions of its dependencies for the selected Python version, operating system, and architecture. Runtime dependencies are:</p>
+<p>The package declares Python <code>&gt;=3.11,&lt;3.15</code>. On Intel Macs, use Python 3.11–3.13 to install from wheels. Numba, a dependency of QpiAI Quantum, has no Intel Mac wheel for Python 3.14.</p>
+<p>Runtime dependencies are:</p>
 <table>
 <thead>
 <tr>
@@ -43,7 +44,7 @@ python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from i
 <tbody>
 <tr>
 <td><code>qpiai-opt[quantum]</code></td>
-<td><code>==0.0.9</code></td>
+<td><code>==1.1.1</code></td>
 <td>Opt modeling, solver execution, polynomial representations, gate-based integration, and compatible Quantum SDK dependency.</td>
 </tr>
 <tr>
@@ -83,7 +84,7 @@ python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from i
 </tr>
 </tbody>
 </table>
-<p>The <code>dev</code> extra adds development tools. QpiAI Opt's pinned quantum extra selects <code>qpiai-quantum==0.3.0</code>.</p>
+<p>The <code>dev</code> extra adds development tools. QpiAI Opt's pinned quantum extra selects <code>qpiai-quantum==0.8.0</code>.</p>
 <h2 id="prepare-financial-inputs">Prepare financial inputs</h2>
 <p>Use adjusted prices, supplied forecasts, or outputs from existing institutional data and risk systems. Finance does not download market data or price instruments. For a portfolio, align expected arithmetic returns and covariance at the same horizon.</p>
 <div class="code-shell"><div class="code-toolbar"><span>python</span><button class="copy-code" type="button">Copy</button></div><pre class="highlight"><code class="language-python"><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
@@ -124,7 +125,7 @@ python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from i
 <span class="n">client</span> <span class="o">=</span> <span class="n">Client</span><span class="p">(</span><span class="n">api_key</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"QPIAI_OPT_API_KEY"</span><span class="p">])</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">solve</span><span class="p">(</span><span class="n">encoding</span><span class="p">,</span> <span class="n">client</span><span class="o">=</span><span class="n">client</span><span class="p">)</span>
 </code></pre></div>
-<p>This selects the local Opt route. Key verification requires connectivity. Platform work is selected explicitly and can consume credits. Gate-based quantum optimization additionally requires QCloud authentication and an explicitly selected Opt algorithm and execution settings. <a href="solving.html">Solving</a> defines the full execution contract.</p>
+<p>This selects the local Opt route. Key verification requires connectivity. Platform work is selected explicitly and can consume credits. Gate-based optimization requires an explicit Opt algorithm. QCloud simulators also require QCloud authentication. For a physical QpiAI QPU, use the Opt client, set <code>mode="platform"</code> and <code>hardware="qpu"</code>, and name the device in <code>QuantumRun</code>. <a href="solving.html">Solving</a> defines the full execution contract.</p>
 <h2 id="check-the-financial-outcome">Check the financial outcome</h2>
 <div class="code-shell"><div class="code-toolbar"><span>python</span><button class="copy-code" type="button">Copy</button></div><pre class="highlight"><code class="language-python"><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">feasible</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">optimality_proven</span><span class="p">)</span>
 
@@ -139,7 +140,7 @@ python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from i
 <h2 id="use-another-financial-formulation">Use another financial formulation</h2>
 <p>For continuous allocation, create a portfolio without <code>select_assets</code> and solve it directly. Add weight, exposure, return, leverage, turnover, or other documented restrictions through the model methods. For actual rebalancing, supply holdings, prices, cash, and currency; results then include proposed quantities and cash accounting.</p>
 <p>For a custom financial model, reuse risk, cash-flow, scenario, and cost calculations with an explicit Opt or supported external formulation. Supported Finance models expose detached formulations and labeled financial expressions. Changes to those exports do not modify the original Finance model. <a href="custom-models.html">Custom models</a> explains compilation and result recovery.</p>
-<p>Use the <a href="manual.html">manual</a> to select trading, treasury, credit, hedging, reinsurance, collateral, or settlement workflows. <a href="automation.html">automation.md</a> provides discovery and procedural guidance for automated use.</p></article><footer class="page-footer"><p><a href="automation.html">Automation guide</a> · QpiAI Finance 1.0.3</p><div class="pager"><a class="pager-card previous" href="manual.html"><span>Previous</span><strong>User manual</strong></a><a class="pager-card next" href="data.html"><span>Next</span><strong>Financial data and conventions</strong></a></div></footer></main>
+<p>Use the <a href="manual.html">manual</a> to select trading, treasury, credit, hedging, reinsurance, collateral, or settlement workflows. <a href="automation.html">automation.md</a> provides discovery and procedural guidance for automated use.</p></article><footer class="page-footer"><p><a href="automation.html">Automation guide</a> · QpiAI Finance 1.1.0</p><div class="pager"><a class="pager-card previous" href="manual.html"><span>Previous</span><strong>User manual</strong></a><a class="pager-card next" href="data.html"><span>Next</span><strong>Financial data and conventions</strong></a></div></footer></main>
 <aside class="toc" aria-label="On this page"><div class="toc-inner"><h2>On this page</h2><a class="toc-level-2" href="#install-and-check-the-environment">Install and check the environment</a><a class="toc-level-2" href="#prepare-financial-inputs">Prepare financial inputs</a><a class="toc-level-2" href="#select-and-inspect-a-binary-portfolio">Select and inspect a binary portfolio</a><a class="toc-level-2" href="#authenticate-and-solve">Authenticate and solve</a><a class="toc-level-2" href="#check-the-financial-outcome">Check the financial outcome</a><a class="toc-level-2" href="#use-another-financial-formulation">Use another financial formulation</a></div></aside>
 </div>
 <div class="search-backdrop" id="search-backdrop" hidden><div class="search-dialog" role="dialog" aria-modal="true" aria-label="Documentation search"><div class="search-box"><input id="search-input" type="search" autocomplete="off" placeholder="Search APIs, models, fields, limits, and errors"><button id="search-close" type="button">Esc</button></div><div class="search-results" id="search-results"></div></div></div>

@@ -2,15 +2,15 @@
 
 Cite the version used for the reported financial models or computations. The repository's [CITATION.cff](../CITATION.cff) provides structured software metadata.
 
-For version 1.0.3:
+For version 1.1.0:
 
-> QpiAI. QpiAI Finance, version 1.0.3. https://github.com/qpiai/qpiai-finance
+> QpiAI. QpiAI Finance, version 1.1.0. https://github.com/qpiai/qpiai-finance
 
 ```bibtex
 @software{qpiai_finance,
   author = {{QpiAI}},
   title = {QpiAI Finance},
-  version = {1.0.3},
+  version = {1.1.0},
   url = {https://github.com/qpiai/qpiai-finance}
 }
 ```

@@ -101,7 +101,7 @@ PortfolioEncoding(portfolio, problem, names, objective, violations, details, con
 | Method | Signature |
 | --- | --- |
 | `decode` | `decode(sample)` |
-| `decode_result` | `decode_result(result, *, tolerance=1e-07)` |
+| `decode_result` | `decode_result(result, *, tolerance=1e-7, problem_ir=None, quadratization=None)` |
 | `encode_selection` | `encode_selection(selected)` |
 | `energy` | `energy(sample)` |
 | `evaluate` | `evaluate(sample, *, tolerance=1e-07)` |

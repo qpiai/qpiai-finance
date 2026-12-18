@@ -60,7 +60,7 @@
 </tr>
 <tr>
 <td><code>quadratization_strength</code></td>
-<td>Optional finite non-Boolean real strength for pairwise product penalties. <code>None</code> selects the sufficient value defined below; smaller explicit values are rejected. Rejected for <code>representation="hubo"</code>.</td>
+<td>Optional finite non-Boolean real strength for pairwise product penalties. <code>None</code> uses Opt's automatic strength. Opt checks explicit values against its numerical floor and precision requirements. Omit this argument for HUBO.</td>
 </tr>
 </tbody>
 </table>
@@ -73,7 +73,7 @@ B=\sum_{S\ne\varnothing}|a_S|,\qquad f(x)=a_{\varnothing}+\sum_{S\ne\varnothing}
 \]</div>
 <p>The cardinality penalty is <span class="arithmatex">\((\sum_ix_i-k)^2\)</span>. Additional terms count forbidden zero/selected choices under individual bounds and any unavoidable leverage conflict. Each positive violation is at least one. If a feasible selection exists, a penalty strictly greater than <span class="arithmatex">\(B\)</span> is sufficient for a global minimizer to prefer feasibility. This is a property of the encoded global problem, not a certificate for a heuristic sample.</p>
 <p>For <code>B &gt; 0</code>, the default is <code>max(1.01*B, numpy.nextafter(B, numpy.inf))</code>; for <code>B=0</code>, it is <code>1.0</code>. An explicit penalty at or below <span class="arithmatex">\(B\)</span> is recorded as <code>penalty_guarantee="heuristic"</code>; a larger value is <code>"sufficient_if_feasible"</code>. All recovered samples still undergo financial checks. Quadratic product penalties have their separate Opt conversion settings and records.</p>
-<p>For pairwise compilation, Opt first substitutes shared products in the complete penalized polynomial. Let <code>R</code> be the sum of absolute nonconstant coefficients after those substitutions, before product penalties. Its default and minimum accepted <code>quadratization_strength</code> is <code>max(1.0, R + max(1.0, R*1e-6))</code>. A finite explicit value must be at least that threshold, including when the polynomial already has degree at most two. Each auxiliary <code>y=x_i*x_j</code> receives the Rosenberg penalty <code>strength*(x_i*x_j - 2*x_i*y - 2*x_j*y + 3*y)</code>. Source and product penalties have different purposes and remain separately recorded.</p>
+<p>For pairwise compilation, let <span class="arithmatex">\(R\)</span> be the sum of absolute coefficients of terms above degree two before Opt substitutes products. The strength must be at least <span class="arithmatex">\(R+\max(1,R\cdot10^{-6})\)</span>. Opt rounds the automatic value upward on a binary64 grid that leaves room for the product-penalty multipliers. Each auxiliary <span class="arithmatex">\(y=x_ix_j\)</span> receives a Rosenberg penalty of strength times <span class="arithmatex">\(x_ix_j-2x_iy-2x_jy+3y\)</span>. Opt can reject a strength above the floor if coefficient rounding prevents certification of energy ordering or penalty dominance. See <a href="https://github.com/qpiai/qpiai-opt/blob/main/docs/transformations.md#hubo-to-qubo">Opt quadratization</a>.</p>
 <p>For a valid auxiliary assignment, financial objective recovery removes the selection penalty and restores the source sense. Encoded energy includes penalties and offsets. It must not substitute for the financial objective.</p>
 <h2 id="portfolioencoding-properties"><code>PortfolioEncoding</code> properties</h2>
 <p>Create an encoding with <code>compile_portfolio</code>; its constructor is the compiler's assembly interface rather than an alternative financial input API:</p>
@@ -157,7 +157,7 @@ B=\sum_{S\ne\varnothing}|a_S|,\qquad f(x)=a_{\varnothing}+\sum_{S\ne\varnothing}
 </tr>
 <tr>
 <td><code>compilation_settings</code></td>
-<td>Detached dictionary of <code>representation</code>, effective <code>penalty</code>, and requested <code>quadratization_strength</code> for rebuilding from the retained financial model.</td>
+<td>Detached dictionary of <code>representation</code>, effective <code>penalty</code>, and requested <code>quadratization_strength</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -324,8 +324,9 @@ B=\sum_{S\ne\varnothing}|a_S|,\qquad f(x)=a_{\varnothing}+\sum_{S\ne\varnothing}
     <span class="n">execution</span><span class="o">=</span><span class="n">execution</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">"local"</span><span class="p">,</span>
 <span class="p">)</span>
 </code></pre></div>
-<p><code>client</code> is the Opt client described in <a href="getting-started.html">getting started</a>. Gate-based quantum computation requires both Opt and QCloud authentication. <code>mode</code> must be <code>"local"</code> or <code>"platform"</code>; <code>auto</code>, paid fallback, and arbitrary <code>**options</code> are rejected. Selecting platform execution can consume credits.</p>
-<p><code>QuantumRun.shots</code> counts shots per circuit execution, not the whole variational run. An optimizer can evaluate many circuits. Its platform timeout is a per-circuit timeout, not an overall algorithm deadline. Local seeds are not platform options. Select and budget the complete algorithm using Opt's execution contract.</p>
+<p><code>client</code> is the Opt client described in <a href="getting-started.html">getting started</a>. The in-process simulator uses <code>mode="local"</code>. For a QCloud simulator, use <code>mode="platform"</code> and set <code>QuantumRun(device_name=...)</code> to a simulator available to your QCloud account. Both simulator routes require QCloud authentication in addition to the Opt client.</p>
+<p>For a physical QPU, select a device returned by <code>client.list_solvers(hardware="qpu")</code>. Call <code>solve(encoding, client=client, mode="platform", hardware="qpu", algorithm=algorithm, execution=QuantumRun(device_name=...))</code> with that name. Opt validates and authenticates this route. Platform runs can consume credits and require an explicit device. The algorithm controls describe <a href="algorithm-controls.html#circuit-construction-and-execution">Opt's sample selection</a>. Finance independently selects the best financially feasible recorded candidate.</p>
+<p><code>QuantumRun.shots</code> counts shots per circuit execution. A QPU run accepts at most 100,000 per circuit. <code>QuantumRun.timeout</code> applies to each platform circuit job. Opt QPU jobs default to 5,400 seconds and require a timeout below <code>threading.TIMEOUT_MAX</code>. Use <code>seed</code> for local simulation only. An optimizer can execute many circuits within one run.</p>
 <h2 id="bit-order-and-source-verification">Bit order and source verification</h2>
 <p>The Opt spin convention is <span class="arithmatex">\(s_i=2x_i-1\)</span>. Computational-basis Pauli values use <span class="arithmatex">\(Z_i=1-2x_i=-s_i\)</span>. <code>variable_names</code> and <code>sample</code> use increasing variable order. Printed measurement bitstrings are most-significant-bit first: their rightmost character is variable/qubit zero.</p>
 <p>Finance checks that reported samples, names, bitstrings, energies, and internal energies agree with the retained encoding. It recalculates all reported candidate financial objectives and constraints, including product auxiliaries. Among feasible reported candidates it chooses the best original financial objective, with bitstring order as a deterministic tie-break. It does not simply accept the provider's minimum-energy primary sample.</p>
@@ -359,6 +360,10 @@ B=\sum_{S\ne\varnothing}|a_S|,\qquad f(x)=a_{\varnothing}+\sum_{S\ne\varnothing}
 <tr>
 <td><code>solver_info["quantum"]</code></td>
 <td>Recorded Opt quantum diagnostics, including available counts, candidate distribution, parameters, jobs, logical circuit, and backend metadata.</td>
+</tr>
+<tr>
+<td><code>solver_info["backend_solve_info"]</code>, <code>solver_info["backend_encoded_best"]</code></td>
+<td>Original Opt solve information and the best encoded objective reported by Opt, or <code>None</code> if it reported none.</td>
 </tr>
 <tr>
 <td><code>solver_info["candidate_observations"]</code></td>
@@ -433,12 +438,44 @@ B=\sum_{S\ne\varnothing}|a_S|,\qquad f(x)=a_{\varnothing}+\sum_{S\ne\varnothing}
 </table>
 <p>Missing counts/probabilities appear as pandas missing values; a missing count can promote the count column to floating dtype. The typed provider record in <code>solver_info["quantum"]</code> retains its integer counts. With no measured or declared residual candidates, the sample table is empty and has no candidate columns. No observations are invented for a residual-only candidate.</p>
 <h2 id="recover-a-recorded-opt-result">Recover a recorded Opt result</h2>
-<div class="code-shell"><div class="code-toolbar"><span>python</span><button class="copy-code" type="button">Copy</button></div><pre class="highlight"><code class="language-python"><span class="n">encoding</span><span class="o">.</span><span class="n">decode_result</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">tolerance</span><span class="o">=</span><span class="mf">1e-7</span><span class="p">)</span>
+<div class="code-shell"><div class="code-toolbar"><span>python</span><button class="copy-code" type="button">Copy</button></div><pre class="highlight"><code class="language-python"><span class="n">encoding</span><span class="o">.</span><span class="n">decode_result</span><span class="p">(</span>
+    <span class="n">result</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">tolerance</span><span class="o">=</span><span class="mf">1e-7</span><span class="p">,</span> <span class="n">problem_ir</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">quadratization</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span>
 </code></pre></div>
-<p><code>result</code> is a typed Opt QUBO/HUBO/Ising SolveResult matching the encoding, or an Opt <code>QuantumResult</code> for its pairwise gate representation. Native records must match sample order, variable assignment, class, and encoded energy. Gate records additionally require valid solve information, consistent measurement counts and probabilities, and matching declared candidates.</p>
-<p>Returns a freshly evaluated <code>FinanceResult</code> without authentication or execution. Native recorded recovery does not establish a new global financial optimum. Gate records always remain best-found candidates. Keep the original model, compilation settings, versions, and typed Opt record; numeric report JSON is not a substitute for that representation.</p>
-<p><code>results.from_opt(record, model=encoding, ...)</code> delegates to this recovery. Supplying a separate Opt model or LP/MILP objective scaling with a <code>PortfolioEncoding</code> is rejected because the encoding already owns its mapping. For other explicitly compiled financial models, use the separate recovery contract in <a href="results.html">results</a>.</p></article><footer class="page-footer"><p><a href="automation.html">Automation guide</a> · QpiAI Finance 1.0.3</p><div class="pager"><a class="pager-card previous" href="settlement.html"><span>Previous</span><strong>Payment settlement</strong></a><a class="pager-card next" href="solving.html"><span>Next</span><strong>Solvers and execution</strong></a></div></footer></main>
-<aside class="toc" aria-label="On this page"><div class="toc-inner"><h2>On this page</h2><a class="toc-level-2" href="#financial-selection-and-polynomial-representations">Financial selection and polynomial representations</a><a class="toc-level-2" href="#compile_portfolio">compile_portfolio</a><a class="toc-level-2" href="#objective-and-penalty-meaning">Objective and penalty meaning</a><a class="toc-level-2" href="#portfolioencoding-properties">PortfolioEncoding properties</a><a class="toc-level-2" href="#inspect-encode-decode-and-evaluate">Inspect, encode, decode, and evaluate</a><a class="toc-level-2" href="#native-execution">Native execution</a><a class="toc-level-2" href="#gate-based-quantum-algorithms-and-research-controls">Gate-based quantum algorithms and research controls</a><a class="toc-level-3" href="#xy-mixing">XY mixing</a><a class="toc-level-3" href="#authentication-and-execution-budget">Authentication and execution budget</a><a class="toc-level-2" href="#bit-order-and-source-verification">Bit order and source verification</a><a class="toc-level-2" href="#gate-based-quantum-result-data">Gate-based quantum result data</a><a class="toc-level-3" href="#candidate-table">Candidate table</a><a class="toc-level-2" href="#recover-a-recorded-opt-result">Recover a recorded Opt result</a></div></aside>
+<p>Pass the original <code>PortfolioEncoding</code> if it is available. To recover from saved files, supply the original representation and its conversion records as described below. The method returns a freshly evaluated <code>FinanceResult</code> and runs offline.</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Type and meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>result</code></td>
+<td>Typed Opt QUBO, HUBO, or Ising <code>SolveResult</code>, or an Opt <code>QuantumResult</code> for QUBO or Ising. Restore saved JSON using the Opt result class for that run. The result must match the original problem's class and variable order.</td>
+</tr>
+<tr>
+<td><code>tolerance</code></td>
+<td>Finite nonnegative real scalar. Sets the absolute tolerance for financial checks. Checks that compare the recorded energy with the computed energy also use relative tolerance <code>1e-7</code>. Exact objective checks use rational equality.</td>
+</tr>
+<tr>
+<td><code>problem_ir</code></td>
+<td>Optional Opt intermediate representation (IR) dictionary from <code>qpiai_opt.opt_modeller.to_ir(original_encoding.problem)</code>. It retains the encoded coefficients and variable order. The archived problem must minimize energy and start with the original selection variables in order. The default, <code>None</code>, uses the receiving encoding's problem.</td>
+</tr>
+<tr>
+<td><code>quadratization</code></td>
+<td>Optional list from <code>original_encoding.transformations[0]["quadratization"]</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="save-and-replay-an-encoding">Save and replay an encoding</h3>
+<ol>
+<li>Save the Finance model, <code>encoding.compilation_settings</code>, package versions, typed Opt result, problem IR, and quadratization records together from the same run.</li>
+<li>To replay from those files, compile the saved portfolio as HUBO using the original selection <code>penalty</code>. Pass the saved Opt result, <code>problem_ir</code>, and <code>quadratization</code> to <code>decode_result</code> on that encoding.</li>
+<li>Keep the original compilation settings for future replay. In archive recovery, <code>result.solver_info["compilation_settings"]["quadratization_strength"]</code> comes from the receiving encoding. It is <code>None</code> when the receiving encoding is HUBO. The saved quadratization record holds the effective strength. Only the original settings record whether the request was automatic or explicit.</li>
+</ol></article><footer class="page-footer"><p><a href="automation.html">Automation guide</a> · QpiAI Finance 1.1.0</p><div class="pager"><a class="pager-card previous" href="settlement.html"><span>Previous</span><strong>Payment settlement</strong></a><a class="pager-card next" href="solving.html"><span>Next</span><strong>Solvers and execution</strong></a></div></footer></main>
+<aside class="toc" aria-label="On this page"><div class="toc-inner"><h2>On this page</h2><a class="toc-level-2" href="#financial-selection-and-polynomial-representations">Financial selection and polynomial representations</a><a class="toc-level-2" href="#compile_portfolio">compile_portfolio</a><a class="toc-level-2" href="#objective-and-penalty-meaning">Objective and penalty meaning</a><a class="toc-level-2" href="#portfolioencoding-properties">PortfolioEncoding properties</a><a class="toc-level-2" href="#inspect-encode-decode-and-evaluate">Inspect, encode, decode, and evaluate</a><a class="toc-level-2" href="#native-execution">Native execution</a><a class="toc-level-2" href="#gate-based-quantum-algorithms-and-research-controls">Gate-based quantum algorithms and research controls</a><a class="toc-level-3" href="#xy-mixing">XY mixing</a><a class="toc-level-3" href="#authentication-and-execution-budget">Authentication and execution budget</a><a class="toc-level-2" href="#bit-order-and-source-verification">Bit order and source verification</a><a class="toc-level-2" href="#gate-based-quantum-result-data">Gate-based quantum result data</a><a class="toc-level-3" href="#candidate-table">Candidate table</a><a class="toc-level-2" href="#recover-a-recorded-opt-result">Recover a recorded Opt result</a><a class="toc-level-3" href="#save-and-replay-an-encoding">Save and replay an encoding</a></div></aside>
 </div>
 <div class="search-backdrop" id="search-backdrop" hidden><div class="search-dialog" role="dialog" aria-modal="true" aria-label="Documentation search"><div class="search-box"><input id="search-input" type="search" autocomplete="off" placeholder="Search APIs, models, fields, limits, and errors"><button id="search-close" type="button">Esc</button></div><div class="search-results" id="search-results"></div></div></div>
 <script src="assets/search-index.js"></script>

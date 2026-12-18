@@ -190,9 +190,10 @@ Every Finance solve requires Opt authentication. Key verification requires conne
 | Authorized Opt fallback | Add `allow_platform=True` to the local-first route | Can create paid platform work after Opt's supported local-limit failure. |
 | Explicit Opt Platform | `solve(model, client=client, solver="qpiai", mode="platform")` | Creates platform work for supported classes and can consume credits. |
 | Local gate-based route | `solve(encoding, client=client, algorithm=algorithm, execution=execution)` | Requires additional QCloud authentication. |
-| QpiAI gate-based route | Add `mode="platform"` to the gate-based call | Can consume QCloud credits. |
+| QCloud simulator | Add `mode="platform"` to the gate-based call and name a QCloud simulator in `execution`. | Requires QCloud authentication and can consume QCloud credits. |
+| Opt QPU | Add `mode="platform"` and `hardware="qpu"` to the gate-based call. Name a device returned by `client.list_solvers(hardware="qpu")` in `execution`. | Uses the Opt key and can consume Opt credits. |
 
-For gates, import algorithms, `QuantumRun`, and `QpiAIQuantumAuth` from `qpiai_opt.quantum`; authenticate with `QpiAIQuantumAuth.login(api_key=...)`. Obtain the QCloud key at [QpiAI QCloud](https://qcloud.qpiai.tech/). Finance's `quantum` namespace contains its financial compiler and encoding, not duplicate algorithm classes. Gate algorithms reject `mode="auto"`, `allow_platform=True`, and arbitrary solve options. Configure them through their algorithm and execution objects.
+Import gate algorithms and `QuantumRun` from `qpiai_opt.quantum`. For QCloud simulators, obtain a [QCloud key](https://qcloud.qpiai.tech/) and authenticate with `QpiAIQuantumAuth.login(api_key=...)`. Set circuit and optimizer controls on the algorithm and execution objects. Opt's `sample_selection` controls its reported primary sample. Finance evaluates the reported candidates and returns the best financially feasible one.
 
 The `tolerance` argument is Finance's absolute source-check tolerance, in each row's source units. It is not a universal backend tolerance or a relaxation of the financial constraints. Use the [solver option contracts](docs/solver-options.md) to set backend controls and the [algorithm control reference](docs/algorithm-controls.md) for gate configurations.
 
@@ -217,7 +218,7 @@ To recover an existing native or transformed Opt result, use `results.from_opt` 
 
 ## Nonblocking Opt work
 
-Finance does not expose its own `submit`, `status`, `result`, or `cancel` functions. For a compatible explicit platform workflow, export the Opt formulation and use the [Opt job API](https://github.com/qpiai/qpiai-opt/blob/main/automation.md#nonblocking-platform-lifecycle).
+Finance does not expose its own `submit`, `status`, `result`, or `cancel` functions. For a compatible explicit platform workflow, export the Opt formulation and use the [Opt job API](https://github.com/qpiai/qpiai-opt/blob/main/automation.md#run-a-platform-job-without-waiting).
 
 Submit once and preserve identifiers, the financial model, and the exact submitted representation. Poll or retrieve that job by its existing identifier. After an ambiguous timeout, inspect existing jobs before considering another submission. A polling timeout is not evidence that the job failed or vanished. Recover the completed typed result through Finance's documented recovery operation. Do not infer a Finance proof from matching a recorded objective and coordinates.
 

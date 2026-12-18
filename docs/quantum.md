@@ -28,7 +28,7 @@ Returns a `PortfolioEncoding` containing a detached financial snapshot, authorit
 | `model` | `PortfolioModel` configured with `select_assets(count=..., equal_weight=True)`. |
 | `representation` | Exactly `"hubo"`, `"qubo"`, or `"ising"`; default `"hubo"`. |
 | `penalty` | Optional strictly positive finite real selection/weight-validity penalty. `None` selects a value exceeding the compiler's objective-range bound. |
-| `quadratization_strength` | Optional finite non-Boolean real strength for pairwise product penalties. `None` selects the sufficient value defined below; smaller explicit values are rejected. Rejected for `representation="hubo"`. |
+| `quadratization_strength` | Optional finite non-Boolean real strength for pairwise product penalties. `None` uses Opt's automatic strength. Opt checks explicit values against its numerical floor and precision requirements. Omit this argument for HUBO. |
 
 Supported objectives are minimum variance, tracking-error variance, mean-variance utility, and higher-moment utility. The compiler represents cardinality, individual weight bounds, and the implication of the configured gross-exposure limit for a nonnegative equal-weight portfolio. A leverage limit below `net_weight` is infeasible and remains reflected in the penalty; compilation does not make it feasible.
 
@@ -46,7 +46,7 @@ The cardinality penalty is $(\sum_ix_i-k)^2$. Additional terms count forbidden z
 
 For `B > 0`, the default is `max(1.01*B, numpy.nextafter(B, numpy.inf))`; for `B=0`, it is `1.0`. An explicit penalty at or below $B$ is recorded as `penalty_guarantee="heuristic"`; a larger value is `"sufficient_if_feasible"`. All recovered samples still undergo financial checks. Quadratic product penalties have their separate Opt conversion settings and records.
 
-For pairwise compilation, Opt first substitutes shared products in the complete penalized polynomial. Let `R` be the sum of absolute nonconstant coefficients after those substitutions, before product penalties. Its default and minimum accepted `quadratization_strength` is `max(1.0, R + max(1.0, R*1e-6))`. A finite explicit value must be at least that threshold, including when the polynomial already has degree at most two. Each auxiliary `y=x_i*x_j` receives the Rosenberg penalty `strength*(x_i*x_j - 2*x_i*y - 2*x_j*y + 3*y)`. Source and product penalties have different purposes and remain separately recorded.
+For pairwise compilation, let $R$ be the sum of absolute coefficients of terms above degree two before Opt substitutes products. The strength must be at least $R+\max(1,R\cdot10^{-6})$. Opt rounds the automatic value upward on a binary64 grid that leaves room for the product-penalty multipliers. Each auxiliary $y=x_ix_j$ receives a Rosenberg penalty of strength times $x_ix_j-2x_iy-2x_jy+3y$. Opt can reject a strength above the floor if coefficient rounding prevents certification of energy ordering or penalty dominance. See [Opt quadratization](https://github.com/qpiai/qpiai-opt/blob/main/docs/transformations.md#hubo-to-qubo).
 
 For a valid auxiliary assignment, financial objective recovery removes the selection penalty and restores the source sense. Encoded energy includes penalties and offsets. It must not substitute for the financial objective.
 
@@ -85,7 +85,7 @@ Use these read-only views to inspect an encoding:
 | `variable_mapping` | DataFrame with `variable`, `asset_id`, `selected_weight`, covering original financial selection variables. |
 | `objective_polynomial` | Copy of the binary minimization coefficient dictionary before penalties; tuple-of-name keys, including `()` for the constant where present. Uses binary coordinates even for an Ising encoding. |
 | `transformations` | Detached list containing the financial compilation record. |
-| `compilation_settings` | Detached dictionary of `representation`, effective `penalty`, and requested `quadratization_strength` for rebuilding from the retained financial model. |
+| `compilation_settings` | Detached dictionary of `representation`, effective `penalty`, and requested `quadratization_strength`. |
 
 The transformation record has the following fields. Retain the source inputs and package versions alongside these settings for later recovery.
 
@@ -194,9 +194,11 @@ result = solve(
 )
 ```
 
-`client` is the Opt client described in [getting started](getting-started.md). Gate-based quantum computation requires both Opt and QCloud authentication. `mode` must be `"local"` or `"platform"`; `auto`, paid fallback, and arbitrary `**options` are rejected. Selecting platform execution can consume credits.
+`client` is the Opt client described in [getting started](getting-started.md). The in-process simulator uses `mode="local"`. For a QCloud simulator, use `mode="platform"` and set `QuantumRun(device_name=...)` to a simulator available to your QCloud account. Both simulator routes require QCloud authentication in addition to the Opt client.
 
-`QuantumRun.shots` counts shots per circuit execution, not the whole variational run. An optimizer can evaluate many circuits. Its platform timeout is a per-circuit timeout, not an overall algorithm deadline. Local seeds are not platform options. Select and budget the complete algorithm using Opt's execution contract.
+For a physical QPU, select a device returned by `client.list_solvers(hardware="qpu")`. Call `solve(encoding, client=client, mode="platform", hardware="qpu", algorithm=algorithm, execution=QuantumRun(device_name=...))` with that name. Opt validates and authenticates this route. Platform runs can consume credits and require an explicit device. The algorithm controls describe [Opt's sample selection](algorithm-controls.md#circuit-construction-and-execution). Finance independently selects the best financially feasible recorded candidate.
+
+`QuantumRun.shots` counts shots per circuit execution. A QPU run accepts at most 100,000 per circuit. `QuantumRun.timeout` applies to each platform circuit job. Opt QPU jobs default to 5,400 seconds and require a timeout below `threading.TIMEOUT_MAX`. Use `seed` for local simulation only. An optimizer can execute many circuits within one run.
 
 ## Bit order and source verification
 
@@ -217,6 +219,7 @@ In addition to common financial fields, results provide:
 | Quantum sample table `attrs["probability_scope"]` | Provider-declared candidate distribution scope. Counts from several stages need not describe only the final circuit. |
 | `tables["quantum_history"]` | `training_objective` by optimizer evaluation; it is not a sequence of final financial objectives. |
 | `solver_info["quantum"]` | Recorded Opt quantum diagnostics, including available counts, candidate distribution, parameters, jobs, logical circuit, and backend metadata. |
+| `solver_info["backend_solve_info"]`, `solver_info["backend_encoded_best"]` | Original Opt solve information and the best encoded objective reported by Opt, or `None` if it reported none. |
 | `solver_info["candidate_observations"]` | Total observations across the reported measured candidates. |
 | `solver_info["selected_bitstring"]` | Selected feasible candidate when one exists. |
 | `solver_info["encoded_objective"]` | Recomputed encoded energy of the selected candidate when one exists. |
@@ -246,11 +249,22 @@ Missing counts/probabilities appear as pandas missing values; a missing count ca
 ## Recover a recorded Opt result
 
 ```python
-encoding.decode_result(result, *, tolerance=1e-7)
+encoding.decode_result(
+    result, *, tolerance=1e-7, problem_ir=None, quadratization=None,
+)
 ```
 
-`result` is a typed Opt QUBO/HUBO/Ising SolveResult matching the encoding, or an Opt `QuantumResult` for its pairwise gate representation. Native records must match sample order, variable assignment, class, and encoded energy. Gate records additionally require valid solve information, consistent measurement counts and probabilities, and matching declared candidates.
+Pass the original `PortfolioEncoding` if it is available. To recover from saved files, supply the original representation and its conversion records as described below. The method returns a freshly evaluated `FinanceResult` and runs offline.
 
-Returns a freshly evaluated `FinanceResult` without authentication or execution. Native recorded recovery does not establish a new global financial optimum. Gate records always remain best-found candidates. Keep the original model, compilation settings, versions, and typed Opt record; numeric report JSON is not a substitute for that representation.
+| Parameter | Type and meaning |
+| --- | --- |
+| `result` | Typed Opt QUBO, HUBO, or Ising `SolveResult`, or an Opt `QuantumResult` for QUBO or Ising. Restore saved JSON using the Opt result class for that run. The result must match the original problem's class and variable order. |
+| `tolerance` | Finite nonnegative real scalar. Sets the absolute tolerance for financial checks. Checks that compare the recorded energy with the computed energy also use relative tolerance `1e-7`. Exact objective checks use rational equality. |
+| `problem_ir` | Optional Opt intermediate representation (IR) dictionary from `qpiai_opt.opt_modeller.to_ir(original_encoding.problem)`. It retains the encoded coefficients and variable order. The archived problem must minimize energy and start with the original selection variables in order. The default, `None`, uses the receiving encoding's problem. |
+| `quadratization` | Optional list from `original_encoding.transformations[0]["quadratization"]`. |
 
-`results.from_opt(record, model=encoding, ...)` delegates to this recovery. Supplying a separate Opt model or LP/MILP objective scaling with a `PortfolioEncoding` is rejected because the encoding already owns its mapping. For other explicitly compiled financial models, use the separate recovery contract in [results](results.md).
+### Save and replay an encoding
+
+1. Save the Finance model, `encoding.compilation_settings`, package versions, typed Opt result, problem IR, and quadratization records together from the same run.
+2. To replay from those files, compile the saved portfolio as HUBO using the original selection `penalty`. Pass the saved Opt result, `problem_ir`, and `quadratization` to `decode_result` on that encoding.
+3. Keep the original compilation settings for future replay. In archive recovery, `result.solver_info["compilation_settings"]["quadratization_strength"]` comes from the receiving encoding. It is `None` when the receiving encoding is HUBO. The saved quadratization record holds the effective strength. Only the original settings record whether the request was automatic or explicit.
